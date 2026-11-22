@@ -22,7 +22,7 @@ def _load(p, w, h):
     im = ImageOps.exif_transpose(Image.open(p)).convert("RGB")
     return ImageOps.fit(im, (int(w), int(h)), Image.LANCZOS, centering=(0.5, 0.5))
 
-def base(photos, gap=8):
+def base(photos, gap=0):  # 사진 사이 흰 선 없음 (2026-11-22)
     """사진 1장=꽉 채움, 2장=좌우 반반, 3장=왼쪽 크게+오른쪽 2장, 4장=2x2. 첫 사진이 메인."""
     if isinstance(photos, str): photos = [photos]
     n = len(photos); c = Image.new("RGB", (S, S), "white"); h = (S - gap) // 2
@@ -57,12 +57,10 @@ def style_a(im, tag, title, sub, accent):
     img.alpha_composite(Image.merge("RGBA", [Image.new("L", (S, S), 0)] * 3 + [grad.resize((S, S))]))
     d = ImageDraw.Draw(img)
     ft = ImageFont.truetype(CUTE, 40); w = d.textlength(tag, font=ft)
-    d.rounded_rectangle((60, 60, 60 + w + 56, 60 + 72), radius=36, fill=accent)
-    d.text((60 + 28, 60 + 36), tag, font=ft, fill="white", anchor="lm")
+    shadow_text(img, (60, 96), tag, ft, "white", anchor="lm", blur=6)  # 빨간 태그 박스 없음 (2026-11-22)
     fT = fit(d, title, BIG, S - 120, 150)
     shadow_text(img, (60, S - 175), title, fT, "white", anchor="ls")
     d = ImageDraw.Draw(img)
-    d.rectangle((62, S - 150, 62 + 90, S - 142), fill=accent)
     fS = fit(d, sub, CUTE, S - 120, 50)
     shadow_text(img, (60, S - 70), sub, fS, (255, 255, 255, 235), anchor="ls", blur=6)
     return img.convert("RGB")
