@@ -1,8 +1,8 @@
 """블로그 대표 이미지(메인 포스터) 만들기. 1080x1080 (네이버 썸네일 정사각형).
-사용:
-  python3 tools/make_poster.py --photo inbox/.../03.jpg --tag "성수 숙성회 맛집" \
+사용 (메뉴 여러 개면 사진 2~4장 → 콜라주):
+  python3 tools/make_poster.py --photo inbox/.../03.jpg inbox/.../02.jpg --tag "성수 숙성회 맛집" \
       --title "지금이밤" --sub "참다랑어 뱃살 · 고등어봉초밥" --style A --out posters/지금이밤_A.jpg
-스타일: A=아래 그라데이션+큰 제목, B=가운데 반투명 박스, C=위아래 띠(잡지 표지 느낌)
+스타일(사용자 선택 2026-11-22: A가 기본): A=아래 그라데이션+큰 제목, B=가운데 반투명 박스, C=위아래 띠(잡지 표지 느낌)
 폰트: tools/fonts (Google Fonts, OFL 라이선스)"""
 import argparse, os
 from PIL import Image, ImageOps, ImageDraw, ImageFont, ImageFilter
@@ -18,9 +18,24 @@ def fit(d, text, font_path, max_w, start):
         size -= 4
     return ImageFont.truetype(font_path, size)
 
-def base(photo):
-    im = ImageOps.exif_transpose(Image.open(photo)).convert("RGB")
-    return ImageOps.fit(im, (S, S), Image.LANCZOS, centering=(0.5, 0.5))
+def _load(p, w, h):
+    im = ImageOps.exif_transpose(Image.open(p)).convert("RGB")
+    return ImageOps.fit(im, (int(w), int(h)), Image.LANCZOS, centering=(0.5, 0.5))
+
+def base(photos, gap=8):
+    """사진 1장=꽉 채움, 2장=좌우 반반, 3장=왼쪽 크게+오른쪽 2장, 4장=2x2. 첫 사진이 메인."""
+    if isinstance(photos, str): photos = [photos]
+    n = len(photos); c = Image.new("RGB", (S, S), "white"); h = (S - gap) // 2
+    if n == 1: return _load(photos[0], S, S)
+    if n == 2:
+        c.paste(_load(photos[0], h, S), (0, 0)); c.paste(_load(photos[1], h, S), (h + gap, 0))
+    elif n == 3:
+        big = int(S * 0.6); r = S - big - gap
+        c.paste(_load(photos[0], big, S), (0, 0))
+        c.paste(_load(photos[1], r, h), (big + gap, 0)); c.paste(_load(photos[2], r, h), (big + gap, h + gap))
+    else:
+        for i, p in enumerate(photos[:4]): c.paste(_load(p, h, h), ((i % 2) * (h + gap), (i // 2) * (h + gap)))
+    return c
 
 def shadow_text(img, xy, text, font, fill, anchor="la", blur=8, sh=(0, 0, 0, 170)):
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
@@ -75,7 +90,7 @@ def style_c(im, tag, title, sub, accent):
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
-    a.add_argument("--photo", required=True); a.add_argument("--tag", required=True)
+    a.add_argument("--photo", required=True, nargs="+", help="1~4장. 첫 장이 메인"); a.add_argument("--tag", required=True)
     a.add_argument("--title", required=True); a.add_argument("--sub", default="")
     a.add_argument("--style", default="A"); a.add_argument("--accent", default="235,59,90")
     a.add_argument("--out", required=True)
