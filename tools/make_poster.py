@@ -4,7 +4,7 @@
       --title "지금이밤" --sub "참다랑어 뱃살 · 고등어봉초밥" --style A --out posters/지금이밤_A.jpg
 스타일(사용자 선택 2026-11-22: A가 기본): A=아래 그라데이션+큰 제목, B=가운데 반투명 박스, C=위아래 띠(잡지 표지 느낌)
 폰트: tools/fonts (Google Fonts, OFL 라이선스)"""
-import argparse, os
+import argparse, os, random
 from PIL import Image, ImageOps, ImageDraw, ImageFont, ImageFilter
 F = os.path.join(os.path.dirname(__file__), "fonts")
 BIG, CUTE = os.path.join(F, "BlackHanSans-Regular.ttf"), os.path.join(F, "Jua-Regular.ttf")
@@ -27,12 +27,19 @@ def base(photos, gap=8):
     if isinstance(photos, str): photos = [photos]
     n = len(photos); c = Image.new("RGB", (S, S), "white"); h = (S - gap) // 2
     if n == 1: return _load(photos[0], S, S)
+    v = random.choice([0, 1])  # 배치 랜덤: 같은 장수라도 매번 조금씩 다르게
     if n == 2:
-        c.paste(_load(photos[0], h, S), (0, 0)); c.paste(_load(photos[1], h, S), (h + gap, 0))
+        if v: c.paste(_load(photos[0], h, S), (0, 0)); c.paste(_load(photos[1], h, S), (h + gap, 0))
+        else:
+            top = int(S * 0.62); c.paste(_load(photos[0], S, top), (0, 0)); c.paste(_load(photos[1], S, S - top - gap), (0, top + gap))
     elif n == 3:
         big = int(S * 0.6); r = S - big - gap
-        c.paste(_load(photos[0], big, S), (0, 0))
-        c.paste(_load(photos[1], r, h), (big + gap, 0)); c.paste(_load(photos[2], r, h), (big + gap, h + gap))
+        if v:
+            c.paste(_load(photos[0], big, S), (0, 0))
+            c.paste(_load(photos[1], r, h), (big + gap, 0)); c.paste(_load(photos[2], r, h), (big + gap, h + gap))
+        else:
+            c.paste(_load(photos[0], S, big), (0, 0))
+            c.paste(_load(photos[1], h, r), (0, big + gap)); c.paste(_load(photos[2], h, r), (h + gap, big + gap))
     else:
         for i, p in enumerate(photos[:4]): c.paste(_load(p, h, h), ((i % 2) * (h + gap), (i // 2) * (h + gap)))
     return c
