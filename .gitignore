@@ -21,3 +21,4 @@ auth.local
 # 사진 정리 폴더 (개인 사진 포함)
 올릴순서_*/
 *.zip
+posters/
