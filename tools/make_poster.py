@@ -2,10 +2,11 @@
 사용 (메뉴 여러 개면 사진 2~4장 → 콜라주):
   python3 tools/make_poster.py --photo inbox/.../03.jpg inbox/.../02.jpg --tag "성수 숙성회 맛집" \
       --title "지금이밤" --sub "참다랑어 뱃살 · 고등어봉초밥" --style A --out posters/지금이밤_A.jpg
-스타일(사용자 선택 2026-11-22: A가 기본): A=아래 그라데이션+큰 제목, B=가운데 반투명 박스, C=위아래 띠(잡지 표지 느낌)
+스타일 D(2026-12-03 사용자 지정, 기본): 카드뉴스풍 — 지역 남색 띠 + 빨간 큰 가게 이름(흰 테두리) + 노란 알약 한 줄 + 아래 해시태그 알약 + 손글씨 한마디, 사진 밝고 따뜻하게 보정.
+이전: A=아래 그라데이션+큰 제목, B=가운데 반투명 박스, C=위아래 띠(잡지 표지 느낌)
 폰트: tools/fonts (Google Fonts, OFL 라이선스)"""
 import argparse, os, random
-from PIL import Image, ImageOps, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageOps, ImageDraw, ImageFont, ImageFilter, ImageEnhance
 F = os.path.join(os.path.dirname(__file__), "fonts")
 BIG, CUTE = os.path.join(F, "BlackHanSans-Regular.ttf"), os.path.join(F, "Jua-Regular.ttf")
 S = 1080
@@ -93,13 +94,82 @@ def style_c(im, tag, title, sub, accent):
     d.text((S / 2, S - 45), sub, font=fS, fill=(110, 110, 110), anchor="mm")
     return img.convert("RGB")
 
+def warm(im):
+    """음식 사진 밝고 먹음직스럽게: 밝기·채도·대비 살짝 + 따뜻한 톤."""
+    im = ImageEnhance.Brightness(im).enhance(1.10); im = ImageEnhance.Color(im).enhance(1.28)
+    im = ImageEnhance.Contrast(im).enhance(1.06)
+    r, g, b = im.split(); r = r.point(lambda v: min(255, int(v * 1.05 + 4))); b = b.point(lambda v: int(v * 0.95))
+    return Image.merge("RGB", (r, g, b))
+
+def heart(d, cx, cy, r, fill):
+    d.ellipse((cx - r, cy - r * 0.9, cx, cy + r * 0.1), fill=fill); d.ellipse((cx, cy - r * 0.9, cx + r, cy + r * 0.1), fill=fill)
+    d.polygon([(cx - r * 0.97, cy - 0.25 * r), (cx + r * 0.97, cy - 0.25 * r), (cx, cy + r)], fill=fill)
+
+def outlined(img, xy, text, font, fill, stroke, sw, anchor="mm", shadow=True):
+    if shadow:
+        lay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        ImageDraw.Draw(lay).text((xy[0] + 4, xy[1] + 7), text, font=font, fill=(60, 20, 10, 150), anchor=anchor, stroke_width=sw, stroke_fill=(60, 20, 10, 150))
+        img.alpha_composite(lay.filter(ImageFilter.GaussianBlur(5)))
+    ImageDraw.Draw(img).text(xy, text, font=font, fill=fill, anchor=anchor, stroke_width=sw, stroke_fill=stroke)
+
+def style_d(im, tag, title, sub, accent, region="", tags=(), note=""):
+    """카드뉴스풍 (2026-12-03 사용자 레퍼런스: 하남대게 킹콩크랩 포스터)."""
+    img = warm(im).convert("RGBA")
+    g = Image.new("L", (1, S))  # 위쪽 글자 읽히게 살짝 밝은 막
+    for y in range(S): g.putpixel((0, y), int(max(0, 1 - y / (S * 0.42)) ** 1.6 * 150))
+    img.alpha_composite(Image.merge("RGBA", [Image.new("L", (S, S), 255)] * 3 + [g.resize((S, S))]))
+    d = ImageDraw.Draw(img); NAVY, RED, YEL = (28, 52, 104), (232, 44, 40), (255, 226, 92)
+    y = 95
+    if region:  # 남색 붓 띠 + 노란 지역명 (살짝 기울임)
+        fr = ImageFont.truetype(BIG, 78); w = d.textlength(region, font=fr)
+        lay = Image.new("RGBA", (int(w + 150), 140), (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
+        ld.polygon([(18, 22), (w + 140, 8), (w + 126, 124), (4, 132)], fill=NAVY + (255,))
+        ld.text(((w + 150) / 2, 72), region, font=fr, fill=(255, 244, 214), anchor="mm")
+        lay = lay.rotate(3, expand=True, resample=Image.BICUBIC)
+        img.alpha_composite(lay, (int(S / 2 - lay.width / 2), 20)); y = 20 + lay.height - 10
+        for i in range(3):  # 노란 반짝 선
+            a = (-0.9 + i * 0.6); x0, y0 = S / 2 - lay.width / 2 - 20, 70
+            ImageDraw.Draw(img).line((x0 - 70 * abs(1 + a * 0) + i * 8, y0 - 40 + i * 42, x0 - 18, y0 - 8 + i * 22), fill=YEL, width=12)
+    d = ImageDraw.Draw(img)
+    fT = fit(d, title, BIG, S - 110, 170); th = fT.size
+    outlined(img, (S / 2, y + th * 0.55), title, fT, RED + (255,), (255, 255, 255, 255), 14)
+    y += th * 1.12
+    if sub:  # 노란 알약 + 하트
+        fs = fit(d, sub, CUTE, S - 260, 54); sw = d.textlength(sub, font=fs) + 90
+        x0 = S / 2 - sw / 2 - 25; pill = (x0, y, x0 + sw + 50, y + fs.size + 34)
+        lay = Image.new("RGBA", img.size, (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
+        ld.rounded_rectangle((pill[0] + 4, pill[1] + 7, pill[2] + 4, pill[3] + 7), radius=40, fill=(0, 0, 0, 70))
+        img.alpha_composite(lay.filter(ImageFilter.GaussianBlur(5))); d = ImageDraw.Draw(img)
+        d.rounded_rectangle(pill, radius=40, fill=(255, 241, 176, 255))
+        d.text((pill[0] + 40, (pill[1] + pill[3]) / 2), sub, font=fs, fill=(40, 30, 25), anchor="lm")
+        heart(d, pill[2] - 42, (pill[1] + pill[3]) / 2 - 4, 22, (255, 92, 120))
+    if tags:  # 아래 해시태그 알약
+        ft = ImageFont.truetype(BIG, 32); x = 30; yb = S - 56
+        for t in tags:
+            t = "#" + t.lstrip("#"); w = d.textlength(t, font=ft) + 36
+            if x + w > S - (360 if note else 30): break
+            d.rounded_rectangle((x, yb - 34, x + w, yb + 34), radius=34, fill=(255, 250, 238), outline=(225, 210, 180), width=3)
+            d.text((x + w / 2, yb), t, font=ft, fill=(45, 40, 40), anchor="mm"); x += w + 10
+    if note:  # 오른쪽 아래 손글씨 한마디 (두 줄)
+        l1, _, l2 = note.partition("/"); fn = ImageFont.truetype(CUTE, 40); fn2 = ImageFont.truetype(CUTE, 54)
+        cx = S - 190
+        outlined(img, (cx, S - 140), l1.strip(), fn, (255, 255, 255, 255), (60, 40, 30, 255), 5, shadow=False)
+        outlined(img, (cx, S - 80), l2.strip(), fn2, (255, 214, 60, 255), (150, 40, 30, 255), 6, shadow=False)
+        d = ImageDraw.Draw(img); w2 = d.textlength(l2.strip(), font=fn2)
+        d.line((cx - w2 / 2, S - 40, cx + w2 / 2, S - 46), fill=YEL, width=7)
+    return img.convert("RGB")
+
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--photo", required=True, nargs="+", help="1~4장. 첫 장이 메인"); a.add_argument("--tag", required=True)
     a.add_argument("--title", required=True); a.add_argument("--sub", default="")
-    a.add_argument("--style", default="A"); a.add_argument("--accent", default="235,59,90")
+    a.add_argument("--style", default="D"); a.add_argument("--region", default="")
+    a.add_argument("--tags", nargs="*", default=[]); a.add_argument("--note", default="", help="두 줄은 / 로 구분"); a.add_argument("--accent", default="235,59,90")
     a.add_argument("--out", required=True)
     o = a.parse_args(); o.sub = o.sub.replace("·", "|"); o.tag = o.tag.replace("·", "|"); acc = tuple(int(x) for x in o.accent.split(","))
     os.makedirs(os.path.dirname(o.out) or ".", exist_ok=True)
-    {"A": style_a, "B": style_b, "C": style_c}[o.style.upper()](base(o.photo), o.tag, o.title, o.sub, acc).save(o.out, quality=92)
+    st = o.style.upper()
+    if st == "D": img = style_d(base(o.photo), o.tag, o.title, o.sub.replace("|", "·"), acc, o.region, o.tags, o.note)
+    else: img = {"A": style_a, "B": style_b, "C": style_c}[st](base(o.photo), o.tag, o.title, o.sub, acc)
+    img.save(o.out, quality=92)
     print(o.out)
