@@ -169,7 +169,7 @@ if __name__ == "__main__":
     o = a.parse_args(); o.sub = o.sub.replace("·", "|"); o.tag = o.tag.replace("·", "|"); acc = tuple(int(x) for x in o.accent.split(","))
     os.makedirs(os.path.dirname(o.out) or ".", exist_ok=True)
     st = o.style.upper()
-    if st == "D": img = style_d(base(o.photo), o.tag, o.title, o.sub.replace("|", "·"), acc, o.region, o.tags, o.note)
+    if st == "D": img = style_d(base(o.photo), o.tag, o.title, o.sub.replace("|", "&"), acc, o.region, o.tags, o.note.replace("·", "&"))  # Jua 폰트엔 · 글자 없음
     else: img = {"A": style_a, "B": style_b, "C": style_c}[st](base(o.photo), o.tag, o.title, o.sub, acc)
     img.save(o.out, quality=92)
     print(o.out)
